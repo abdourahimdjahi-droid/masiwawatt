@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1320" />
+  <title>Masiwawatt — Gestion & Pré-dimensionnement Énergétique</title>
+  <style>
+    :root {
+      --bg: #0b1320;
+      --surface: #121c2e;
+      --surface-2: #18253c;
+      --text: #eef4ff;
+      --muted: #9fb0c9;
+      --accent: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --border: rgba(255, 255, 255, 0.1);
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1040px; margin: 0 auto; padding: 20px 16px 64px; }
+    header {
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-badge {
+      width: 44px; height: 44px; border-radius: 12px;
+      background: linear-gradient(135deg, #064e3b, #10b981);
+      display: grid; place-items: center; font-weight: 800; font-size: 20px; color: #ecfdf5;
+    }
+    .disclaimer {
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fde68a;
+      padding: 12px 14px;
+      border-radius: var(--radius);
+      margin-bottom: 18px;
+      font-size: 0.92rem;
+    }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .kpi-label { color: var(--muted); font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-val { font-size: 1.65rem; font-weight: 700; margin-top: 4px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    button, .btn-label {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      padding: 9px 13px; border-radius: 10px; cursor: pointer; font-size: 0.9rem; font-weight: 600;
+    }
+    button.primary { background: var(--accent); color: #052e16; border-color: transparent; }
+    button.warn { background: rgba(245, 158, 11, 0.18); color: #fde68a; border-color: rgba(245, 158, 11, 0.4); }
+    button.danger { background: rgba(239, 68, 68, 0.18); color: #fecaca; border-color: rgba(239, 68, 68, 0.4); }
+    .pill {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 700;
+      background: rgba(56, 189, 248, 0.18); color: #bae6fd; margin-left: 6px;
+    }
+    .pill.demo { background: rgba(245, 158, 11, 0.22); color: #fde68a; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.65);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal { width: 100%; max-width: 480px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
+    .field input, .field select {
+      width: 100%; padding: 9px 11px; border-radius: 9px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text);
+    }
+    .error-box { color: #fecaca; background: rgba(239,68,68,0.16); border: 1px solid rgba(239,68,68,0.45); padding: 10px 12px; border-radius: 10px; margin-bottom: 12px; display: none; }
+    canvas { width: 100%; height: 220px; background: var(--bg); border-radius: 12px; border: 1px solid var(--border); }
+    .meta { color: var(--muted); font-size: 0.84rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="brand-badge">M</div>
+        <div>
+          <h1 style="margin:0;font-size:1.35rem;">Masiwawatt <span class="pill" id="statusPill">Web en ligne</span></h1>
+          <div class="meta" id="saveMeta">Aucune sauvegarde enregistrée</div>
+        </div>
+      </div>
+      <div class="toolbar" style="margin:0;">
+        <button class="primary" id="btnAdd">+ Ajouter un appareil</button>
+        <button id="btnExport">Export JSON</button>
+        <label class="btn-label" for="importFile">Import JSON</label>
+        <input id="importFile" type="file" accept="application/json" style="display:none;" />
+      </div>
+    </header>
+
+    <div class="disclaimer">
+      <strong>Estimation préliminaire (non contractuelle) :</strong> Les résultats ci-dessous ne constituent pas un dimensionnement définitif. Hypothèses actuelles : facteur de foisonnement 0,85, rendement solaire global 0,78, pas de prise en compte des chutes de tension ni des normes locales.
+    </div>
+
+    <div class="grid-3">
+      <div class="card">
+        <div class="kpi-label">Puissance cumulée</div>
+        <div class="kpi-val" id="kpiPower">0 W</div>
+        <div class="meta" id="kpiPowerFoison">Foisonnée : 0 W</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Consommation mensuelle estimée</div>
+        <div class="kpi-val" id="kpiKwh">0 kWh</div>
+        <div class="meta" id="kpiCost">Coût estimé : 0,00 €</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Pré-dimensionnement PV indicatif</div>
+        <div class="kpi-val" id="kpiPv">0 kWc</div>
+        <div class="meta">Base indicative : 4,2 kWh/kWc/j × 0,78</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:18px;">
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <div>
+          <strong>Paramètres du projet</strong>
+          <span class="pill demo" id="demoBadge" style="display:none;">Données démo</span>
+        </div>
+        <div class="toolbar" style="margin:0;">
+          <button class="warn" id="btnClearDemo">Supprimer données démo</button>
+          <button id="btnLoadDemo">Charger exemple</button>
+        </div>
+      </div>
+      <div class="grid-3" style="margin-bottom:0;">
+        <div class="field" style="margin:0;">
+          <label for="projectName">Nom du projet</label>
+          <input id="projectName" type="text" maxlength="80" />
+        </div>
+        <div class="field" style="margin:0;">
+          <label for="tariff">Tarif unitaire (par kWh)</label>
+          <input id="tariff" type="number" step="0.0001" min="0" max="10" />
+        </div>
+        <div class="field" style="margin:0;">
+          <label for="currency">Devise d'affichage</label>
+          <select id="currency">
+            <option value="€">€ (EUR)</option>
+            <option value="FC">FC (KMF)</option>
+            <option value="$">$ (USD)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:18px;">
+      <h2 style="margin:0 0 10px;font-size:1.05rem;">Répartition de la consommation mensuelle (kWh)</h2>
+      <canvas id="chartCanvas" width="960" height="220"></canvas>
+    </div>
+
+    <div class="card">
+      <h2 style="margin:0 0 10px;font-size:1.05rem;">Inventaire des appareils</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Appareil</th>
+              <th>Zone</th>
+              <th>Puissance (W)</th>
+              <th>Heures/j</th>
+              <th>kWh/mois</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="applianceBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="modalBackdrop" aria-hidden="true">
+    <div class="modal">
+      <h3 id="modalTitle" style="margin:0 0 12px;">Ajouter un appareil</h3>
+      <div class="error-box" id="modalError"></div>
+      <form id="applianceForm">
+        <input type="hidden" id="appId" />
+        <div class="field">
+          <label for="appName">Nom de l'appareil</label>
+          <input id="appName" type="text" required maxlength="60" />
+        </div>
+        <div class="field">
+          <label for="appZone">Zone / Pièce</label>
+          <input id="appZone" type="text" required maxlength="40" />
+        </div>
+        <div class="field">
+          <label for="appPower">Puissance nominale (W, 1 à 100000)</label>
+          <input id="appPower" type="number" step="1" min="1" max="100000" required />
+        </div>
+        <div class="field">
+          <label for="appHours">Utilisation moyenne (heures/jour, 0 à 24)</label>
+          <input id="appHours" type="number" step="0.1" min="0" max="24" required />
+        </div>
+        <div class="field">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+            <input id="appDemo" type="checkbox" style="width:auto;" />
+            Marquer comme donnée d'exemple (démo)
+          </label>
+        </div>
+        <div class="row-actions" style="justify-content:flex-end;">
+          <button type="button" id="btnCancel">Annuler</button>
+          <button type="submit" class="primary">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "masiwawatt_state_v2";
+    const BACKUP_KEY = "masiwawatt_backup_v2";
+
+    const DEMO_STATE = {
+      projectName: "Projet Exemple (Démo)",
+      tariff: 0.2516,
+      currency: "€",
+      isDemo: true,
+      lastSavedAt: null,
+      appliances: [
+        { id: "demo-1", name: "Réfrigérateur combiné", zone: "Cuisine", powerW: 150, hoursPerDay: 24, isDemo: true },
+        { id: "demo-2", name: "Chauffe-eau électrique", zone: "Salle d'eau", powerW: 1800, hoursPerDay: 2.5, isDemo: true },
+        { id: "demo-3", name: "Ordinateur & écran", zone: "Bureau", powerW: 180, hoursPerDay: 5, isDemo: true }
+      ]
+    };
+
+    function cloneDemo() {
+      return JSON.parse(JSON.stringify(DEMO_STATE));
+    }
+
+    function sanitizeState(raw) {
+      if (!raw || typeof raw !== "object") return null;
+      const tariff = Number(raw.tariff);
+      const validTariff = Number.isFinite(tariff) && tariff >= 0 && tariff <= 10 ? tariff : 0.25;
+      const currency = ["€", "FC", "$"].includes(raw.currency) ? raw.currency : "€";
+      const projectName = typeof raw.projectName === "string" && raw.projectName.trim()
+        ? raw.projectName.trim().slice(0, 80)
+        : "Projet sans titre";
+
+      const apps = Array.isArray(raw.appliances) ? raw.appliances : [];
+      const cleanApps = [];
+      for (const item of apps) {
+        if (!item || typeof item !== "object") continue;
+        const powerW = Number(item.powerW);
+        const hoursPerDay = Number(item.hoursPerDay);
+        if (!Number.isFinite(powerW) || powerW <= 0 || powerW > 100000) continue;
+        if (!Number.isFinite(hoursPerDay) || hoursPerDay < 0 || hoursPerDay > 24) continue;
+        cleanApps.push({
+          id: typeof item.id === "string" && item.id ? item.id.slice(0, 40) : "app-" + Math.random().toString(36).slice(2, 9),
+          name: typeof item.name === "string" && item.name.trim() ? item.name.trim().slice(0, 60) : "Appareil",
+          zone: typeof item.zone === "string" && item.zone.trim() ? item.zone.trim().slice(0, 40) : "Général",
+          powerW: Math.round(powerW),
+          hoursPerDay: Math.round(hoursPerDay * 10) / 10,
+          isDemo: Boolean(item.isDemo)
+        });
+      }
+
+      return {
+        projectName,
+        tariff: validTariff,
+        currency,
+        isDemo: Boolean(raw.isDemo) || cleanApps.some((a) => a.isDemo),
+        lastSavedAt: typeof raw.lastSavedAt === "string" ? raw.lastSavedAt : null,
+        appliances: cleanApps
+      };
+    }
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (!saved) return cloneDemo();
+        const parsed = sanitizeState(JSON.parse(saved));
+        return parsed || cloneDemo();
+      } catch {
+        return cloneDemo();
+      }
+    }
+
+    let state = loadState();
+
+    function saveState() {
+      state.lastSavedAt = new Date().toISOString();
+      try {
+        const prev = localStorage.getItem(STORAGE_KEY);
+        if (prev) localStorage.setItem(BACKUP_KEY, prev);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {
+        document.getElementById("statusPill").textContent = "Stockage saturé";
+      }
+      render();
+    }
+
+    function renderChart(appliances) {
+      const canvas = document.getElementById("chartCanvas");
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const byZone = new Map();
+      for (const a of appliances) {
+        const kwh = (a.powerW * a.hoursPerDay * 30) / 1000;
+        byZone.set(a.zone, (byZone.get(a.zone) || 0) + kwh);
+      }
+      const entries = [...byZone.entries()];
+      if (!entries.length) {
+        ctx.fillStyle = "#9fb0c9";
+        ctx.font = "16px system-ui";
+        ctx.fillText("Aucun appareil à afficher.", 24, h / 2);
+        return;
+      }
+
+      const maxVal = Math.max(...entries.map(([, v]) => v), 1);
+      const barW = Math.min(110, (w - 80) / entries.length - 20);
+      entries.forEach(([zone, kwh], i) => {
+        const x = 40 + i * (barW + 24);
+        const barH = Math.max(8, (kwh / maxVal) * (h - 75));
+        const y = h - 38 - barH;
+        ctx.fillStyle = "#10b981";
+        ctx.fillRect(x, y, barW, barH);
+        ctx.fillStyle = "#eef4ff";
+        ctx.font = "13px system-ui";
+        ctx.fillText(`${kwh.toFixed(1)} kWh`, x, y - 6);
+        ctx.fillStyle = "#9fb0c9";
+        ctx.fillText(zone.slice(0, 14), x, h - 16);
+      });
+    }
+
+    function render() {
+      document.getElementById("projectName").value = state.projectName;
+      document.getElementById("tariff").value = state.tariff;
+      document.getElementById("currency").value = state.currency;
+
+      const hasDemo = state.appliances.some((a) => a.isDemo) || state.isDemo;
+      document.getElementById("demoBadge").style.display = hasDemo ? "inline-block" : "none";
+
+      document.getElementById("saveMeta").textContent = state.lastSavedAt
+        ? `Dernière sauvegarde locale : ${new Date(state.lastSavedAt).toLocaleString("fr-FR")}`
+        : "Mode exemple non encore sauvegardé";
+
+      const totalW = state.appliances.reduce((s, a) => s + a.powerW, 0);
+      const foisonW = Math.round(totalW * 0.85);
+      const totalKwh = state.appliances.reduce((s, a) => s + (a.powerW * a.hoursPerDay * 30) / 1000, 0);
+      const cost = totalKwh * state.tariff;
+      const pvKwc = totalKwh / (30 * 4.2 * 0.78);
+
+      document.getElementById("kpiPower").textContent = `${totalW.toLocaleString("fr-FR")} W`;
+      document.getElementById("kpiPowerFoison").textContent = `Foisonnée (0,85) : ${foisonW.toLocaleString("fr-FR")} W`;
+      document.getElementById("kpiKwh").textContent = `${totalKwh.toFixed(1)} kWh`;
+      document.getElementById("kpiCost").textContent = `Coût estimé : ${cost.toFixed(2)} ${state.currency}`;
+      document.getElementById("kpiPv").textContent = `${pvKwc.toFixed(2)} kWc`;
+
+      const tbody = document.getElementById("applianceBody");
+      tbody.innerHTML = "";
+      for (const a of state.appliances) {
+        const tr = document.createElement("tr");
+        const kwh = ((a.powerW * a.hoursPerDay * 30) / 1000).toFixed(1);
+        tr.innerHTML = `
+          <td>${escapeHtml(a.name)}${a.isDemo ? '<span class="pill demo">Démo</span>' : ""}</td>
+          <td>${escapeHtml(a.zone)}</td>
+          <td>${a.powerW}</td>
+          <td>${a.hoursPerDay}</td>
+          <td>${kwh}</td>
+          <td class="row-actions">
+            <button data-edit="${a.id}">Modifier</button>
+            <button class="danger" data-del="${a.id}">Supprimer</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      }
+
+      renderChart(state.appliances);
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+    const modal = document.getElementById("modalBackdrop");
+    const modalError = document.getElementById("modalError");
+
+    function openModal(app = null) {
+      modalError.style.display = "none";
+      document.getElementById("modalTitle").textContent = app ? "Modifier l'appareil" : "Ajouter un appareil";
+      document.getElementById("appId").value = app ? app.id : "";
+      document.getElementById("appName").value = app ? app.name : "";
+      document.getElementById("appZone").value = app ? app.zone : "";
+      document.getElementById("appPower").value = app ? app.powerW : "";
+      document.getElementById("appHours").value = app ? app.hoursPerDay : "";
+      document.getElementById("appDemo").checked = app ? Boolean(app.isDemo) : false;
+      modal.classList.add("open");
+    }
+
+    document.getElementById("btnAdd").addEventListener("click", () => openModal(null));
+    document.getElementById("btnCancel").addEventListener("click", () => modal.classList.remove("open"));
+
+    document.getElementById("applianceForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const id = document.getElementById("appId").value;
+      const name = document.getElementById("appName").value.trim();
+      const zone = document.getElementById("appZone").value.trim();
+      const powerW = Number(document.getElementById("appPower").value);
+      const hoursPerDay = Number(document.getElementById("appHours").value);
+      const isDemo = document.getElementById("appDemo").checked;
+
+      if (!name || !zone || !Number.isFinite(powerW) || powerW <= 0 || powerW > 100000 || !Number.isFinite(hoursPerDay) || hoursPerDay < 0 || hoursPerDay > 24) {
+        modalError.textContent = "Valeurs invalides : vérifiez la puissance (1–100000 W) et les heures (0–24 h/j).";
+        modalError.style.display = "block";
+        return;
+      }
+
+      if (id) {
+        const idx = state.appliances.findIndex((a) => a.id === id);
+        if (idx !== -1) state.appliances[idx] = { id, name, zone, powerW: Math.round(powerW), hoursPerDay: Math.round(hoursPerDay * 10) / 10, isDemo };
+      } else {
+        state.appliances.push({ id: "app-" + Date.now().toString(36), name, zone, powerW: Math.round(powerW), hoursPerDay: Math.round(hoursPerDay * 10) / 10, isDemo });
+      }
+      modal.classList.remove("open");
+      saveState();
+    });
+
+    document.getElementById("applianceBody").addEventListener("click", (e) => {
+      const editId = e.target.getAttribute("data-edit");
+      const delId = e.target.getAttribute("data-del");
+      if (editId) {
+        const app = state.appliances.find((a) => a.id === editId);
+        if (app) openModal(app);
+      } else if (delId) {
+        state.appliances = state.appliances.filter((a) => a.id !== delId);
+        saveState();
+      }
+    });
+
+    document.getElementById("projectName").addEventListener("change", (e) => {
+      state.projectName = e.target.value.trim().slice(0, 80) || "Projet sans titre";
+      saveState();
+    });
+    document.getElementById("tariff").addEventListener("change", (e) => {
+      const v = Number(e.target.value);
+      if (Number.isFinite(v) && v >= 0 && v <= 10) state.tariff = v;
+      saveState();
+    });
+    document.getElementById("currency").addEventListener("change", (e) => {
+      state.currency = e.target.value;
+      saveState();
+    });
+
+    document.getElementById("btnClearDemo").addEventListener("click", () => {
+      state.appliances = state.appliances.filter((a) => !a.isDemo);
+      state.isDemo = false;
+ 
